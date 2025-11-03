@@ -1,0 +1,450 @@
+Sub tabela()
+'
+' tabela Macro
+'
+
+    Dim ultimaLinhaB As Long, ultimaLinhaC As Long
+    Dim selecaoGrafico As Range
+    Dim guardaAno As Long
+    Dim totalGeral As Range
+    
+    ' Variáveis PROCV otimizado
+    Dim ultimaLinhaREG As Long, ultimaLinhaBase As Long
+    Dim arrREG As Variant, arrBase As Variant
+    Dim arrSaida() As Variant, arrFinal() As Variant
+    Dim dict As Object, tmpArr As Variant
+    Dim i As Long, j As Long, destino As Long, colCount As Long
+    Dim temDados As Boolean
+    Dim ultimaColunaREG As Long, numColunas As Long
+    Dim ano As Range
+    
+    Set dict = CreateObject("Scripting.Dictionary")
+    
+    ' Torna as planilhas visíveis
+    Worksheets("Base Venda").Visible = True
+    Worksheets("REG_TUDO").Visible = True
+    Worksheets("Base Venda _ REG").Visible = True
+    Worksheets("Dados").Visible = True
+    
+    ' -----------------------------
+    ' Procv V Inicio
+    ' -----------------------------
+    temDados = False
+    
+    ' Última linha da Base Venda
+    With Worksheets("Base Venda")
+        ultimaLinhaBase = .Cells(.Rows.Count, "R").End(xlUp).Row
+        If ultimaLinhaBase >= 2 Then
+            arrBase = .Range("R2:R" & ultimaLinhaBase).Value2
+            ' Garante array 2D mesmo se for só uma célula
+            If Not IsArray(arrBase) Then
+                ReDim tmpArr(1 To 1, 1 To 1)
+                tmpArr(1, 1) = arrBase
+                arrBase = tmpArr
+            End If
+            temDados = True
+        Else
+            Worksheets("Base Venda _ REG").Cells.ClearContents
+        End If
+    End With
+    
+    ' Última linha da REG_TUDO
+    If temDados Then
+        With Worksheets("REG_TUDO")
+            ultimaLinhaREG = .Cells(.Rows.Count, "D").End(xlUp).Row
+            If ultimaLinhaREG < 2 Then
+                Worksheets("Base Venda _ REG").Cells.ClearContents
+                temDados = False
+            Else
+                ' Última coluna preenchida da linha 1
+                ultimaColunaREG = .Cells(1, .Columns.Count).End(xlToLeft).Column
+                numColunas = ultimaColunaREG - 2 ' começa na coluna C
+                
+                If numColunas >= 1 Then
+                    arrREG = .Range(.Cells(2, 3), .Cells(ultimaLinhaREG, ultimaColunaREG)).Value2
+                    ' Garante array 2D mesmo se for só uma célula
+                    If Not IsArray(arrREG) Then
+                        ReDim tmpArr(1 To 1, 1 To numColunas)
+                        tmpArr(1, 1) = arrREG
+                        arrREG = tmpArr
+                    End If
+                Else
+                    temDados = False
+                End If
+            End If
+        End With
+    End If
+    
+    ' Processa se houver dados
+    If temDados Then
+        ' Carrega Base Venda no dicionário
+        For i = 1 To UBound(arrBase, 1)
+            If Not IsEmpty(arrBase(i, 1)) Then
+                If Not dict.exists(arrBase(i, 1)) Then dict(arrBase(i, 1)) = True
+            End If
+        Next i
+        
+        ' Percorre REG_TUDO e guarda as linhas correspondentes
+        destino = 0
+        ReDim arrSaida(1 To UBound(arrREG, 1), 1 To numColunas)
+        
+        For i = 1 To UBound(arrREG, 1)
+            ' arrREG começa na Coluna C -> arrREG(i,2) é a Coluna D
+            If numColunas >= 2 Then
+                If Not IsEmpty(arrREG(i, 2)) Then
+                    If dict.exists(arrREG(i, 2)) Then
+                        destino = destino + 1
+                        For j = 1 To numColunas
+                            arrSaida(destino, j) = arrREG(i, j)
+                        Next j
+                    End If
+                End If
+            End If
+        Next i
+        
+        ' Limpa e escreve na guia Base Venda _ REG
+        With Worksheets("Base Venda _ REG")
+            .Rows("2:" & .Rows.Count).ClearContents
+            If destino > 0 Then
+                ReDim arrFinal(1 To destino, 1 To numColunas)
+                For i = 1 To destino
+                    For j = 1 To numColunas
+                        arrFinal(i, j) = arrSaida(i, j)
+                    Next j
+                Next i
+                .Range("A2").Resize(destino, numColunas).Value = arrFinal
+            End If
+        End With
+    End If
+' Procv V Fim
+    
+       
+    Sheets("REG_TUDO").Select
+    Columns("M:M").Select
+    Selection.NumberFormat = "m/d/yyyy"
+    Sheets("DetalhesREG").Select
+    ActiveWindow.SmallScroll Down:=-3
+    Range("B3").Select
+    ActiveWorkbook.PivotCaches.Create(SourceType:=xlDatabase, SourceData:= _
+        "REG_TUDO!R1C1:R1048576C21", Version:=7).CreatePivotTable TableDestination _
+        :="DetalhesREG!R3C2", TableName:="Tabela dinâmica7", DefaultVersion:=7
+    Sheets("DetalhesREG").Select
+    Cells(3, 2).Select
+    With ActiveSheet.PivotTables("Tabela dinâmica7")
+        .ColumnGrand = True
+        .HasAutoFormat = True
+        .DisplayErrorString = False
+        .DisplayNullString = True
+        .EnableDrilldown = True
+        .ErrorString = ""
+        .MergeLabels = False
+        .NullString = ""
+        .PageFieldOrder = 2
+        .PageFieldWrapCount = 0
+        .PreserveFormatting = True
+        .RowGrand = True
+        .SaveData = True
+        .PrintTitles = False
+        .RepeatItemsOnEachPrintedPage = True
+        .TotalsAnnotation = False
+        .CompactRowIndent = 1
+        .InGridDropZones = False
+        .DisplayFieldCaptions = True
+        .DisplayMemberPropertyTooltips = False
+        .DisplayContextTooltips = True
+        .ShowDrillIndicators = True
+        .PrintDrillIndicators = False
+        .AllowMultipleFilters = False
+        .SortUsingCustomLists = True
+        .FieldListSortAscending = False
+        .ShowValuesRow = False
+        .CalculatedMembersInFilters = False
+        .RowAxisLayout xlCompactRow
+    End With
+    With ActiveSheet.PivotTables("Tabela dinâmica7").PivotCache
+        .RefreshOnFileOpen = False
+        .MissingItemsLimit = xlMissingItemsDefault
+    End With
+    ActiveSheet.PivotTables("Tabela dinâmica7").RepeatAllLabels xlRepeatLabels
+    ActiveWorkbook.ShowPivotTableFieldList = True
+    With ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("DEALSKU")
+        .Orientation = xlPageField
+        .Position = 1
+    End With
+    With ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields( _
+        "Data de Pagamento")
+        .Orientation = xlRowField
+        .Position = 1
+    End With
+    ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("Data de Pagamento"). _
+        AutoGroup
+    Range("B5").Select
+    Selection.Group Start:=True, End:=True, Periods:=Array(False, False, False, _
+        True, True, False, True)
+    With ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("ID da UR")
+        .Orientation = xlRowField
+        .Position = 4
+    End With
+    ActiveSheet.PivotTables("Tabela dinâmica7").AddDataField ActiveSheet. _
+        PivotTables("Tabela dinâmica7").PivotFields("Valor"), "Soma de Valor", xlSum
+    ActiveWorkbook.ShowPivotTableFieldList = False
+    Range("F3").Select
+    ActiveWorkbook.Worksheets("DetalhesREG").PivotTables("Tabela dinâmica7"). _
+        PivotCache.CreatePivotTable TableDestination:="DetalhesREG!R3C6", TableName _
+        :="Tabela dinâmica8", DefaultVersion:=7
+    Sheets("DetalhesREG").Select
+    Cells(3, 6).Select
+    With ActiveSheet.PivotTables("Tabela dinâmica8")
+        .ColumnGrand = True
+        .HasAutoFormat = True
+        .DisplayErrorString = False
+        .DisplayNullString = True
+        .EnableDrilldown = True
+        .ErrorString = ""
+        .MergeLabels = False
+        .NullString = ""
+        .PageFieldOrder = 2
+        .PageFieldWrapCount = 0
+        .PreserveFormatting = True
+        .RowGrand = True
+        .SaveData = True
+        .PrintTitles = False
+        .RepeatItemsOnEachPrintedPage = True
+        .TotalsAnnotation = False
+        .CompactRowIndent = 1
+        .InGridDropZones = False
+        .DisplayFieldCaptions = True
+        .DisplayMemberPropertyTooltips = False
+        .DisplayContextTooltips = True
+        .ShowDrillIndicators = True
+        .PrintDrillIndicators = False
+        .AllowMultipleFilters = False
+        .SortUsingCustomLists = True
+        .FieldListSortAscending = False
+        .ShowValuesRow = False
+        .CalculatedMembersInFilters = False
+        .RowAxisLayout xlCompactRow
+    End With
+    With ActiveSheet.PivotTables("Tabela dinâmica8").PivotCache
+        .RefreshOnFileOpen = False
+        .MissingItemsLimit = xlMissingItemsDefault
+    End With
+    ActiveSheet.PivotTables("Tabela dinâmica8").RepeatAllLabels xlRepeatLabels
+    ActiveWorkbook.ShowPivotTableFieldList = True
+    With ActiveSheet.PivotTables("Tabela dinâmica8").PivotFields("DEALSKU")
+        .Orientation = xlColumnField
+        .Position = 1
+    End With
+    With ActiveSheet.PivotTables("Tabela dinâmica8").PivotFields( _
+        "Data de Pagamento")
+        .Orientation = xlRowField
+        .Position = 1
+    End With
+    ActiveSheet.PivotTables("Tabela dinâmica8").PivotFields("Data de Pagamento"). _
+        AutoGroup
+    With ActiveSheet.PivotTables("Tabela dinâmica8").PivotFields("ID da UR")
+        .Orientation = xlRowField
+        .Position = 5
+    End With
+    ActiveSheet.PivotTables("Tabela dinâmica8").AddDataField ActiveSheet. _
+        PivotTables("Tabela dinâmica8").PivotFields("Valor"), "Soma de Valor", xlSum
+    ActiveWorkbook.ShowPivotTableFieldList = False
+    Range("B5").Select
+    ActiveSheet.PivotTables("Tabela dinâmica7").TableStyle2 = "PivotStyleMedium1"
+    Range("G3").Select
+    ActiveSheet.PivotTables("Tabela dinâmica8").TableStyle2 = "PivotStyleMedium1"
+    Range("G13").Select
+    
+    
+
+Sheets("Base Venda _ REG").Select
+    Columns("A:A").Select
+    Application.CutCopyMode = False
+    Selection.Copy
+    Sheets("Dados").Select
+    Range("M1").Select
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Range("M7").Select
+    Application.CutCopyMode = False
+    Columns("M:M").Select
+    ActiveSheet.Range("$M$1:$M$366").RemoveDuplicates Columns:=1, Header:=xlYes
+    Range("M2").Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Copy
+    Range("J2").Select
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Range("K3").Select
+    Application.CutCopyMode = False
+    Range("I1").Select
+    ActiveWorkbook.Worksheets("Dados").Sort.SortFields.Clear
+    ActiveWorkbook.Worksheets("Dados").Sort.SortFields.Add2 Key:=Range("I1:I78") _
+        , SortOn:=xlSortOnValues, Order:=xlAscending, DataOption:=xlSortNormal
+    With ActiveWorkbook.Worksheets("Dados").Sort
+        .SetRange Range("I2:J78")
+        .Header = xlNo
+        .MatchCase = False
+        .Orientation = xlTopToBottom
+        .SortMethod = xlPinYin
+        .Apply
+    End With
+    
+    'Range("J1").Select
+    'Selection.End(xlDown).Select
+    'Selection.End(xlToLeft).Select
+    'Selection.Copy
+    'ActiveWindow.ScrollWorkbookTabs Sheets:=-1
+    'Sheets("Fechamento Financeiro").Select
+    'Range("E21").Select
+    'Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+    '    :=False, Transpose:=False
+    Range("H13").Select
+    ActiveWindow.ScrollWorkbookTabs Sheets:=1
+    Sheets("Dados").Select
+    Application.CutCopyMode = False
+    Range("J2").Select
+    Range(Selection, Selection.End(xlToLeft)).Select
+    Range(Selection, Selection.End(xlDown)).Select
+    Selection.Copy
+    ActiveWindow.ScrollWorkbookTabs Sheets:=-1
+    Sheets("Fechamento Financeiro").Select
+    Range("I4").Select
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Range("M12").Select
+    
+     Range("C2:C12").Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("F10").Select
+    Selection.Copy
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    
+    Sheets("Detalhe").Select
+    Range("G:R").EntireColumn.Hidden = True
+    Worksheets("Base Venda").Visible = False
+    Worksheets("REG_TUDO").Visible = False
+    Worksheets("Base Venda _ REG").Visible = False
+    Worksheets("Dados").Visible = False
+    
+    Sheets("DetalhesREG").Select
+    ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("Data de Pagamento").ShowDetail = False
+    ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("Meses (Data de Pagamento)").ShowDetail = False
+    ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("Anos (Data de Pagamento)").ShowDetail = False
+    ActiveSheet.PivotTables("Tabela dinâmica7").PivotFields("Anos (Data de Pagamento)").PivotItems(Format(Date, "YYYY")).ShowDetail = True
+    
+    Range("B" & Rows.Count).Select
+    Selection.End(xlUp).Select
+    
+    For Each ano In Range("B:B")
+        If ano.Value = Format(Date, "YYYY") Then
+            guardaAno = ano.Row + 1
+        End If
+    Next ano
+    
+    ultimaLinhaB = Selection.Row
+    
+    Range("B" & guardaAno, "C" & ultimaLinhaB).SpecialCells(xlCellTypeVisible).Select
+    
+    'Range(Selection, Selection.End(xlUp)).Select
+    'Range(Selection, Selection.End(xlToRight)).SpecialCells(xlCellTypeVisible).Select
+    
+    Selection.Copy
+    Sheets("Fechamento Financeiro").Select
+    Sheets("Fechamento Financeiro").Range("B32").PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    
+    With Selection
+    
+        .HorizontalAlignment = xlCenter
+        .VerticalAlignment = xlCenter
+        .WrapText = False
+        .Orientation = 0
+        .AddIndent = False
+        .IndentLevel = 0
+        .ShrinkToFit = False
+        .ReadingOrder = xlContext
+        .MergeCells = False
+        .Borders.LineStyle = xlContinuous
+        
+    End With
+    
+    Range("B31").Value = "Período (" & Year(Date) & ")"
+    Range("C31").Value = "Repasse Acumulado"
+    Range("B31:C31").Select
+    
+    With Selection.Interior
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .Color = 14858894
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+    End With
+    
+    With Selection
+    
+    .Font.Bold = True
+    .Borders.LineStyle = xlContinuous
+    .HorizontalAlignment = xlCenter
+    .VerticalAlignment = xlCenter
+    
+    End With
+    
+    Range("C" & Rows.Count).Select
+    Selection.End(xlUp).Select
+    Range(Selection, Selection.End(xlUp)).Select
+    Selection.Style = "Comma"
+    
+    Range("C" & Rows.Count).Select
+    Selection.End(xlUp).Select
+    Set totalGeral = Selection
+    Range("C32", Selection.Offset(-1, 0)).Select
+    totalGeral.Value = Application.Sum(Range("C32", Selection))
+    
+    Range("B" & Rows.Count).Select
+    Selection.End(xlUp).Select
+    Range(Selection, Selection.End(xlToRight)).Select
+    
+    With Selection.Interior
+    
+        .Pattern = xlSolid
+        .PatternColorIndex = xlAutomatic
+        .Color = 14858894
+        .TintAndShade = 0
+        .PatternTintAndShade = 0
+        
+    End With
+    
+    Selection.Font.Bold = True
+    
+    Range("C" & Rows.Count).Select
+    Selection.End(xlUp).Select
+    ultimaLinhaC = Selection.Row - 1
+    Set selecaoGrafico = Range("E31:G48")
+    
+    ActiveSheet.Shapes.AddChart2(201, xlColumnClustered).Select
+    ActiveChart.SetSourceData Source:=Range("'Fechamento Financeiro'!$B$31:$C$" & ultimaLinhaC)
+    
+    ActiveChart.Parent.Top = selecaoGrafico.Top
+    ActiveChart.Parent.Left = selecaoGrafico.Left
+    ActiveChart.Parent.Height = selecaoGrafico.Height
+    ActiveChart.Parent.Width = selecaoGrafico.Width
+    
+    ActiveChart.Location xlLocationAsObject, selecaoGrafico.Parent.Name
+    
+    ActiveChart.SetElement (msoElementDataLabelOutSideEnd)
+    ActiveChart.ApplyDataLabels
+    ActiveChart.FullSeriesCollection(1).DataLabels.Select
+    Selection.Orientation = xlUpward
+    Selection.Format.TextFrame2.Orientation = msoTextOrientationUpward
+    Application.CommandBars("Format Object").Visible = False
+    
+    Range("B31").Select
+   
+End Sub
