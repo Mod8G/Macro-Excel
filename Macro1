@@ -1,0 +1,13 @@
+Sub Macro1()
+'
+' Macro1 Macro
+'
+
+'
+    Sheets("REG_TUDO").Select
+    Columns("A:B").Select
+    Selection.PasteSpecial Paste:=xlPasteValues, Operation:=xlNone, SkipBlanks _
+        :=False, Transpose:=False
+    Application.CutCopyMode = False
+    Range("A2").Select
+End Sub
