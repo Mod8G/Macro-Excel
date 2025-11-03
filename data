@@ -1,0 +1,11 @@
+Sub data()
+'
+' data Macro
+'
+
+'
+    Sheets("REG_TUDO").Select
+    Columns("M:M").Select
+    Selection.NumberFormat = "m/d/yyyy"
+    Range("C2").Select
+End Sub
